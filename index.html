@@ -1,0 +1,66 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LoveDriven Camp Leaders</title><link rel="icon" href="logo.png"><style>
+:root{--navy:#12303f;--teal:#2fa890;--coral:#e8533a;--bg:#f3f8f7}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 Verdana,sans-serif;background:var(--bg);color:var(--navy)}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;background:#fff;border-bottom:4px solid var(--teal)}header img{height:64px}
+nav{display:flex;flex-wrap:wrap;background:var(--navy);padding:0 8px}nav button{background:none;margin:0;border-radius:0}nav button.on{background:var(--teal)}
+main{max-width:860px;margin:auto;padding:16px}section,form{background:#fff;padding:16px;margin-bottom:12px;border-left:4px solid var(--teal)}
+label{display:block;margin-top:8px}input,select,textarea{display:block;width:100%;padding:9px;border:1px solid #9bb;font:inherit}
+button{background:var(--navy);color:#fff;border:0;padding:9px 14px;margin:8px 6px 0 0;cursor:pointer;font:inherit}
+#msg{position:fixed;bottom:12px;left:12px;right:12px;background:var(--coral);color:#fff;padding:12px;display:none}h2,h3{margin:4px 0}
+</style></head><body>
+<header><img src="logo.png" alt="LoveDriven Ministries"><div id="who">Camp leaders and interns</div></header>
+<nav id="nav"></nav><main id="main"></main><div id="msg" role="status"></div>
+<script>
+/* Paste your Apps Script web app link (ends in /exec) between the quotes */
+const API='https://script.google.com/macros/s/AKfycbywYpBecoctT2y_4m-rWAUkI4IEMu-OA1b9p5vCF1htI5cJnfE8F_qgbHbH0K4sLKmw/exec';
+let token='',D,tab='Home';
+const $=s=>document.querySelector(s),esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function say(m){const e=$('#msg');e.textContent=m;e.style.display='block';setTimeout(()=>e.style.display='none',4000);}
+const call=async(a,d)=>{let r;
+try{r=await(await fetch(API,{method:'POST',body:JSON.stringify({a,token,d})})).json();}
+catch(e){r={error:'Cannot reach the server. Check your internet and the web app link.'};}
+if(r.error){say(r.error);return new Promise(()=>{});}return r.data;};
+const field=(n,l,t,v)=>`<label>${l}<input name="${n}" type="${t||'text'}" value="${esc(v)}"></label>`;
+const pick=(n,l,o,v)=>`<label>${l}<select name="${n}">${o.map(x=>{const[a,b]=Array.isArray(x)?x:[x,x];return `<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`}).join('')}</select></label>`;
+const form=(a,title,body,btn,extra)=>`<form data-a="${a}" data-x='${JSON.stringify(extra||{})}'><h3>${title}</h3>${body}<button>${btn}</button></form>`;
+const card=h=>`<section>${h}</section>`;
+const fileBtn=id=>id?`<button type="button" onclick="get('${esc(id)}')">Download file</button>`:'';
+const act=(a,d,l)=>`<button type="button" onclick='run("${a}",${esc(JSON.stringify(d))})'>${l}</button>`;
+/* act() output is HTML-escaped so names and emails cannot break out */
+async function run(a,d){await call(a,d);say('Saved');load();}
+async function get(id){const f=await call('file',{id}),l=document.createElement('a');l.href=`data:${f.type};base64,${f.data}`;l.download=f.name;document.body.appendChild(l);l.click();l.remove();}
+async function view(email){const p=await call('view',{email});alert(Object.entries(p).filter(([k])=>!['_r','photo'].includes(k)).map(x=>x.join(': ')).join('\n')||'No profile yet');if(p.photo)get(p.photo);}
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,a=f.dataset.a,d=JSON.parse(f.dataset.x);
+for(const el of f.elements){if(!el.name)continue;
+if(el.type==='file'){const x=el.files[0];if(x)d.file={name:x.name,type:x.type,data:await new Promise(r=>{const R=new FileReader();R.onload=()=>r(R.result.split(',')[1]);R.readAsDataURL(x)})};}
+else d[el.name]=el.value;}
+const b=f.querySelector('button');b.disabled=true;setTimeout(()=>b.disabled=false,4000);
+const r=await call(a,d);if(a==='login'){token=r;load();}else if(a==='register'){say('Sent. Wait for M and E approval.');f.reset();}else{say('Saved');load();}});
+function signin(){$('#main').innerHTML=form('login','Sign in',field('email','Email','email')+field('password','Password','password'),'Sign in')+
+form('register','Create an account',field('name','Full name')+field('email','Email','email')+pick('role','Role',['Camp Leader','Intern','Director','M and E','Program Director','Campsite Director','Administrator','Accounts Assistant','Trainer'])+field('password','Password (8 or more characters)','password'),'Create account')+card('Forgot your password? Ask M and E to reset it.');}
+async function load(){D=await call('load');draw();}
+function draw(){const m=D.me,p=D.profile;$('#who').innerHTML=`<b>${esc(m.name)}</b><br>${esc(m.role)}${m.staff?'':m.active?', active':', not active'}`;
+const tabs=['Home','Profile','Sessions','Assignments','Apply','Chat'].concat(m.staff?['People']:[]);
+$('#nav').innerHTML=tabs.map(t=>`<button class="${t===tab?'on':''}" onclick="tab='${t}';draw()">${t}</button>`).join('')+'<button onclick="load()">Refresh</button><button onclick="location.reload()">Sign out</button>';
+const who=e=>(D.people.find(x=>x.email===e)||{}).name||e;
+const to=m.staff?pick('to','Send to',[['all','Everyone']].concat(D.people.map(x=>[x.email,x.name]))):'';
+const post=(kind,title,extra)=>m.staff?form('post',title,field('title','Title')+'<label>Message<textarea name="body"></textarea></label>'+to+(extra||'<label>Document<input type="file" name="file"></label>'),'Post',{kind}):'';
+const list=(kind,more)=>D.posts.filter(x=>x.kind===kind).map(x=>card(`<h3>${esc(x.title)}</h3><p>${esc(x.body)}</p><small>${esc(x.by)}, ${esc(x.date)}</small><br>${fileBtn(x.file)}${more?more(x):''}`)).join('')||card('Nothing here yet.');
+const subs=x=>D.subs.filter(s=>s.post===x.id).map(s=>`<p>${esc(who(s.email))}, ${esc(s.date)} ${esc(s.note)} ${fileBtn(s.file)}</p>`).join('');
+let h='';
+if(tab==='Home'){if(p.photoYear!==D.now.slice(0,4))h+=card('Please add this year’s picture on your Profile.');h+=post('notice','New notice')+'<h2>Notice board</h2>'+list('notice');}
+if(tab==='Profile'){h=(p.photo?card(fileBtn(p.photo)+' Your current picture'):'')+form('profile','Bio data',`<p>Name: ${esc(m.name)}</p>`+pick('gender','Gender',['','Female','Male'],p.gender)+field('dob','Date of birth','date',p.dob)+field('kin','Next of kin full name','text',p.kin)+field('kinPhone','Next of kin contact number','tel',p.kinPhone)+field('contactEmail','Email (optional)','email',p.contactEmail)+
+'<h3>Secondary school</h3>'+field('secStart','Started','date',p.secStart)+field('secEnd','Ended','date',p.secEnd)+
+'<h3>University or college</h3>'+pick('tertiary','Studying at',['','University','College'],p.tertiary)+pick('level','Type',['','Degree','Diploma','Certificate'],p.level)+field('programme','Programme full name','text',p.programme)+field('studyYears','Number of years','number',p.studyYears)+field('uniStart','Started','date',p.uniStart)+field('uniEnd','Ended','date',p.uniEnd)+pick('completed','Status',['Present','Completed'],p.completed)+
+`<label>Picture for ${D.now.slice(0,4)}<input type="file" name="file" accept="image/*"></label>`,'Save profile')+form('password','Change password',field('old','Current password','password')+field('password','New password','password'),'Change password');}
+if(tab==='Sessions'){const names=D.sessions.map(s=>[s.name,s.name]);
+h=(m.staff?form('session','Add a session',field('name','Session name')+field('start','Starts','date')+field('end','Ends','date'),'Add session'):'')+
+form('attend','Add a session you attend',pick('session','Session',names)+pick('as','As',['Camp Leader','Intern'])+field('start','Start date','date')+field('end','End date','date'),'Send for acceptance')+
+D.attend.map(a=>card(`<b>${esc(who(a.email))}</b>: ${esc(a.session)} as ${esc(a.as)}<br>${esc(a.start)} to ${esc(a.end||'present')} (${esc(a.status)})<br>${m.staff&&a.status==='Waiting'?act('decide',{id:a.id,status:'Accepted'},'Accept')+act('decide',{id:a.id,status:'Declined'},'Decline'):''}`)).join('');}
+if(tab==='Assignments')h=post('assignment','New assignment')+list('assignment',x=>subs(x)+form('submit','Submit your work','<label>File<input type="file" name="file"></label>'+field('note','Note'),'Submit',{post:x.id}));
+if(tab==='Apply')h=post('window','Open intern applications',field('start','Opens','date')+field('end','Closes','date'))+list('window',x=>`<p>Open ${esc(x.start)} to ${esc(x.end)}</p>`+subs(x)+(x.start<=D.now&&x.end>=D.now?form('submit','Apply to serve as an intern',field('note','Why you want to serve')+'<label>Supporting document (optional)<input type="file" name="file"></label>','Apply',{post:x.id}):''));
+if(tab==='Chat')h=card(D.chat.map(c=>`<p><b>${esc(c.name)}</b> <small>${esc(c.date)}</small><br>${esc(c.text)}</p>`).join('')||'No messages yet.')+form('chat','Message everyone',field('text','Message'),'Send');
+if(tab==='People')h=D.people.map(u=>card(`<b>${esc(u.name)}</b>, ${esc(u.role)}<br>${esc(u.email)}<br>Account: ${esc(u.status)}${u.active?', active':''}<br><button onclick="view(D.people[${D.people.indexOf(u)}].email)">View profile</button>${m.mande&&u.email!==m.email?act('user',{email:u.email,status:'Approved'},'Approve')+act('user',{email:u.email,status:'Blocked'},'Block')+act('user',{email:u.email,status:'Reset'},'Reset password'):''}`)).join('');
+$('#main').innerHTML=h;}
+signin();
+</script></body></html>
