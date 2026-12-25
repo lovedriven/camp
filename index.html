@@ -73,7 +73,7 @@ let token='',D,tab='Home',chatTo='all',cal=new Date().toISOString().slice(0,7),s
 const pad=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const moveCal=n=>{const[Y,M]=cal.split('-').map(Number),d=new Date(Y,M-1+n,1);cal=d.getFullYear()+'-'+pad(d.getMonth()+1);draw();};
 const pickDay=d=>{sel=d;draw();};
-const KC={Huddle:'#d9ecff',Training:'#dff3ee','Camp time':'#fff1cc',Course:'#ece3ff',Session:'#fde0db',Other:'#eee'};
+const KC={Huddle:'#d9ecff',Training:'#dff3ee','Camp time':'#fff1cc',Course:'#ece3ff',Devotion:'#e9f5d8',Session:'#fde0db',Other:'#eee'};
 const logos=()=>document.querySelectorAll('[data-logo]').forEach(i=>i.src=LOGOS[i.dataset.logo]);
 document.head.insertAdjacentHTML('beforeend',`<link rel="icon" href="${LOGOS.badge}">`);
 const $=s=>document.querySelector(s),esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -143,7 +143,8 @@ h=`<section class="person"><div class="ring" style="--p:${learner?pc:p.thumb?100
 if(tab==='Password')h=form('password','Change password',field('old','Current password','password')+field('password','New password','password'),'Change password');
 if(tab==='Timetable'){const[Y,M]=cal.split('-').map(Number),off=(new Date(Y,M-1,1).getDay()+6)%7,nd=new Date(Y,M,0).getDate(),day=sel||D.now;
 const mine=(m.staff?D.sessions:D.attend.filter(a=>a.status!=='Declined').map(a=>({id:a.session.split(' ')[0],name:a.session.split(' ').slice(1).join(' '),start:a.start,end:a.end})));
-const on=d=>D.events.filter(e=>e.date===d).sort((a,b)=>a.from>b.from?1:-1).map(e=>({k:e.kind,t:e.title,w:(e.from?e.from+(e.to?'–'+e.to:''):'')+(e.place?' · '+e.place:''),id:e.id,by:e.by})).concat(mine.filter(s=>s.start<=d&&(!s.end||s.end>=d)).map(s=>({k:'Session',t:s.name,w:s.id+' · to '+(s.end||'present')})));
+const sch=d=>(D.schedule||[]).filter(e=>e.date===d).map(e=>({k:e.kind,t:(e.kind==='Huddle'?'Huddle: ':'Devotion: ')+e.who+(e.email===m.email?' (you)':''),w:e.note||''}));
+const on=d=>sch(d).concat(D.events.filter(e=>e.date===d).sort((a,b)=>a.from>b.from?1:-1).map(e=>({k:e.kind,t:e.title,w:(e.from?e.from+(e.to?'–'+e.to:''):'')+(e.place?' · '+e.place:''),id:e.id,by:e.by})).concat(mine.filter(s=>s.start<=d&&(!s.end||s.end>=d)).map(s=>({k:'Session',t:s.name,w:s.id+' · to '+(s.end||'present')}))));
 const chip=i=>`<div class="chip" style="background:${KC[i.k]||KC.Other}"><b>${esc(i.t)}</b><br><small>${esc(i.k)}${i.w?' · '+esc(i.w):''}</small>${D.me.eventer&&i.id&&i.k!=='Session'?' '+act('delevent',{id:i.id},'✕'):''}</div>`;
 let cells='';for(let i=0;i<off;i++)cells+='<span></span>';
 for(let n=1;n<=nd;n++){const d=Y+'-'+pad(M)+'-'+pad(n);cells+=`<button type="button" class="${d===D.now?'today ':''}${d===day?'sel ':''}${on(d).length?'dot':''}" onclick="pickDay('${d}')">${n}</button>`;}
